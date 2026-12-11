@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edu-api
+  namespace: edu-mlops
+  labels: { app: edu-api }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: edu-api }
+  template:
+    metadata:
+      labels: { app: edu-api }
+    spec:
+      containers:
+        - name: api
+          image: edu-dropout-api:latest
+          imagePullPolicy: IfNotPresent   # image chargée dans kind, pas de registre
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api            # nom DNS utilisé par Streamlit : http://api:8000
+  namespace: edu-mlops
+spec:
+  type: NodePort
+  selector: { app: edu-api }
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30080

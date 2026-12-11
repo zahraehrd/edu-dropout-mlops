@@ -1,0 +1,59 @@
+stages:
+  prepare:
+    cmd: python -m edu_mlops.prepare
+    deps:
+      - data/raw/students.csv
+      - src/edu_mlops/prepare.py
+      - src/edu_mlops/features.py
+    params:
+      - data
+    outs:
+      - data/processed/train.csv
+      - data/processed/test.csv
+    metrics:
+      - reports/data_profile.json:
+          cache: false
+
+  train:
+    cmd: python -m edu_mlops.train
+    deps:
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - src/edu_mlops/train.py
+      - src/edu_mlops/features.py
+    params:
+      - train
+    outs:
+      - models/model.joblib
+    metrics:
+      - reports/metrics.json:
+          cache: false
+    plots:
+      - reports/confusion_matrix.png:
+          cache: false
+
+  automl:
+    cmd: python -m edu_mlops.automl
+    deps:
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - src/edu_mlops/automl.py
+    params:
+      - automl
+    metrics:
+      - reports/automl_metrics.json:
+          cache: false
+
+  explain:
+    cmd: python -m edu_mlops.explain
+    deps:
+      - models/model.joblib
+      - data/processed/test.csv
+      - src/edu_mlops/explain.py
+    outs:
+      - reports/shap_importance.csv:
+          cache: false
+      - reports/shap_summary.png:
+          cache: false
+      - reports/lime_example.html:
+          cache: false

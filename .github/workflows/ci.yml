@@ -1,0 +1,114 @@
+name: CI/CD — EduDropout MLOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  PYTHON_VERSION: "3.12"
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  # 1) Qualité du code + tests unitaires (données synthétiques, aucun réseau requis)
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Installer les dépendances
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+      - name: Lint (ruff)
+        run: ruff check src api app flows tests
+      - name: Tests (pytest)
+        run: pytest -v -m "not slow" --junitxml=reports/junit.xml
+      - name: Publier le rapport de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit
+          path: reports/junit.xml
+
+  # 2) Entraînement de démonstration + images Docker + déploiement kind (smoke test)
+  build-and-deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Installer les dépendances
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+
+      # En CI on entraîne sur le jeu synthétique (même schéma que UCI) pour valider
+      # la chaîne de bout en bout. Le vrai modèle est produit localement avec `dvc repro`.
+      - name: Entraîner un modèle de démonstration
+        run: |
+          python -c "from edu_mlops.synthetic import make_synthetic; make_synthetic(2000).to_csv('data/raw/students.csv', sep=';', index=False)"
+          python -m edu_mlops.prepare
+          python -m edu_mlops.train
+          python -m edu_mlops.explain
+
+      - name: Construire les images Docker
+        run: |
+          docker build -f docker/api.Dockerfile -t edu-dropout-api:latest .
+          docker build -f docker/ui.Dockerfile  -t edu-dropout-ui:latest .
+
+      - name: Créer le cluster kind
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: edu-mlops
+          config: kind-config.yaml
+
+      - name: Charger les images et déployer
+        run: |
+          kind load docker-image edu-dropout-api:latest edu-dropout-ui:latest --name edu-mlops
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/
+          kubectl -n edu-mlops rollout status deployment/edu-api --timeout=180s
+          kubectl -n edu-mlops rollout status deployment/edu-ui  --timeout=180s
+
+      - name: Smoke test de l'API déployée
+        run: |
+          curl -sf http://localhost:8000/health
+          python - <<'EOF'
+          import json, urllib.request
+          from api.main import Student
+          example = Student.model_config["json_schema_extra"]["example"]
+          req = urllib.request.Request("http://localhost:8000/predict",
+                                       data=json.dumps(example).encode(),
+                                       headers={"Content-Type": "application/json"})
+          print(json.load(urllib.request.urlopen(req)))
+          EOF
+
+      - name: Diagnostic en cas d'échec
+        if: failure()
+        run: |
+          kubectl -n edu-mlops get pods -o wide
+          kubectl -n edu-mlops describe pods
+          kubectl -n edu-mlops logs -l app=edu-api --tail=100
+
+      # Sur main : publication des images sur GitHub Container Registry
+      - name: Publier les images (ghcr.io)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          for img in api ui; do
+            docker tag edu-dropout-$img:latest ghcr.io/$OWNER/edu-dropout-$img:${{ github.sha }}
+            docker push ghcr.io/$OWNER/edu-dropout-$img:${{ github.sha }}
+          done

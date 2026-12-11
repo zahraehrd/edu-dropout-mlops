@@ -1,0 +1,11 @@
+# Dépendances minimales pour servir le modèle (API + Streamlit) — utilisées par les images Docker
+pandas==3.0.5
+numpy==2.5.3
+scikit-learn==1.9.1        # même version qu'à l'entraînement (sinon le .joblib peut ne pas se charger)
+joblib==1.6.0
+pyyaml==6.0.3
+fastapi==0.165.2
+uvicorn[standard]==0.54.0
+pydantic==2.13.5
+streamlit==1.68.0
+requests==2.34.2

@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edu-ui
+  namespace: edu-mlops
+  labels: { app: edu-ui }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: edu-ui }
+  template:
+    metadata:
+      labels: { app: edu-ui }
+    spec:
+      containers:
+        - name: ui
+          image: edu-dropout-ui:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: API_URL
+              value: http://api:8000
+          ports:
+            - containerPort: 8501
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /_stcore/health, port: 8501 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ui
+  namespace: edu-mlops
+spec:
+  type: NodePort
+  selector: { app: edu-ui }
+  ports:
+    - port: 8501
+      targetPort: 8501
+      nodePort: 30851

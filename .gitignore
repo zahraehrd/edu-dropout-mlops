@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Sorties gérées par DVC (dvc.yaml / dvc add)
+/data/raw/students.csv
+/data/processed/
+/models/
+
+# MLflow (local)
+mlflow.db
+mlartifacts/
+mlruns/
+
+# Prefect
+.prefect/

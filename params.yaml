@@ -1,0 +1,47 @@
+data:
+  url: "https://archive.ics.uci.edu/static/public/697/predict+students+dropout+and+academic+success.zip"
+  raw_path: data/raw/students.csv
+  train_path: data/processed/train.csv
+  test_path: data/processed/test.csv
+  target: target
+  test_size: 0.2
+  random_state: 42
+
+train:
+  model: random_forest        # random_forest | gradient_boosting | logistic_regression
+  cv_folds: 5
+  random_forest:
+    n_estimators: 300
+    max_depth: 12
+    min_samples_leaf: 2
+    class_weight: balanced
+  gradient_boosting:
+    n_estimators: 200
+    learning_rate: 0.05
+    max_depth: 3
+  logistic_regression:
+    C: 1.0
+    max_iter: 2000
+    class_weight: balanced
+
+automl:
+  enabled: true
+  time_budget: 60             # secondes
+  metric: macro_f1
+  estimator_list: [lgbm, rf, extra_tree, lrl1]
+
+mlflow:
+  experiment_name: edu-dropout
+  tracking_uri: sqlite:///mlflow.db   # backend SQLite (le file store ./mlruns est déprécié)
+  artifact_location: mlartifacts
+  registered_model_name: edu-dropout-classifier
+
+paths:
+  model: models/model.joblib
+  data_profile: reports/data_profile.json
+  metrics: reports/metrics.json
+  automl_metrics: reports/automl_metrics.json
+  confusion_matrix: reports/confusion_matrix.png
+  shap_summary: reports/shap_summary.png
+  shap_importance: reports/shap_importance.csv
+  lime_example: reports/lime_example.html

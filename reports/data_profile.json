@@ -1,0 +1,11 @@
+{
+  "rows_raw": 4424,
+  "rows_after_dedup": 4424,
+  "n_features": 40,
+  "missing_values": 0,
+  "class_distribution": {
+    "Graduate": 0.4993,
+    "Dropout": 0.3212,
+    "Enrolled": 0.1795
+  }
+}

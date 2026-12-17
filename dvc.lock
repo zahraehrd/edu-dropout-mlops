@@ -1,0 +1,150 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m edu_mlops.prepare
+    deps:
+    - path: data/raw/students.csv
+      hash: md5
+      md5: 90dab6c993225943758a1c6a58b2eb10
+      size: 533225
+    - path: src/edu_mlops/features.py
+      hash: md5
+      md5: 73332eb877799a959ce4ec3ef14ae5ea
+      size: 3232
+    - path: src/edu_mlops/prepare.py
+      hash: md5
+      md5: 5644def1cfc9a3a03825a34875b166af
+      size: 1919
+    params:
+      params.yaml:
+        data:
+          url: 
+            https://archive.ics.uci.edu/static/public/697/predict+students+dropout+and+academic+success.zip
+          raw_path: data/raw/students.csv
+          train_path: data/processed/train.csv
+          test_path: data/processed/test.csv
+          target: target
+          test_size: 0.2
+          random_state: 42
+    outs:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 095c34242953292894cf30dc317ef530
+      size: 143212
+    - path: data/processed/train.csv
+      hash: md5
+      md5: d649337f67c582d9229ee99c5d5fa3e4
+      size: 568535
+    - path: reports/data_profile.json
+      hash: md5
+      md5: 43fee19661dad0ada0a3001c47a72600
+      size: 204
+  train:
+    cmd: python -m edu_mlops.train
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 095c34242953292894cf30dc317ef530
+      size: 143212
+    - path: data/processed/train.csv
+      hash: md5
+      md5: d649337f67c582d9229ee99c5d5fa3e4
+      size: 568535
+    - path: src/edu_mlops/features.py
+      hash: md5
+      md5: 73332eb877799a959ce4ec3ef14ae5ea
+      size: 3232
+    - path: src/edu_mlops/train.py
+      hash: md5
+      md5: e350b7f5313b13600c027c4bda115456
+      size: 5773
+    params:
+      params.yaml:
+        train:
+          model: random_forest
+          cv_folds: 5
+          random_forest:
+            n_estimators: 300
+            max_depth: 12
+            min_samples_leaf: 2
+            class_weight: balanced
+          gradient_boosting:
+            n_estimators: 200
+            learning_rate: 0.05
+            max_depth: 3
+          logistic_regression:
+            C: 1.0
+            max_iter: 2000
+            class_weight: balanced
+    outs:
+    - path: models/model.joblib
+      hash: md5
+      md5: 3b840bedb81e2fada301559019498529
+      size: 15159699
+    - path: reports/confusion_matrix.png
+      hash: md5
+      md5: 9bb25031e857401b17a8e4754fff16ea
+      size: 30576
+    - path: reports/metrics.json
+      hash: md5
+      md5: 77b02fdaea75ff0e6a09d85ccfa91768
+      size: 1138
+  automl:
+    cmd: python -m edu_mlops.automl
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 095c34242953292894cf30dc317ef530
+      size: 143212
+    - path: data/processed/train.csv
+      hash: md5
+      md5: d649337f67c582d9229ee99c5d5fa3e4
+      size: 568535
+    - path: src/edu_mlops/automl.py
+      hash: md5
+      md5: 19c627974cad8b07c023001633e2d6ac
+      size: 2490
+    params:
+      params.yaml:
+        automl:
+          enabled: true
+          time_budget: 60
+          metric: macro_f1
+          estimator_list:
+          - lgbm
+          - rf
+          - extra_tree
+          - lrl1
+    outs:
+    - path: reports/automl_metrics.json
+      hash: md5
+      md5: 08f71e9ce247314611842c4f89774f68
+      size: 404
+  explain:
+    cmd: python -m edu_mlops.explain
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 095c34242953292894cf30dc317ef530
+      size: 143212
+    - path: models/model.joblib
+      hash: md5
+      md5: 3b840bedb81e2fada301559019498529
+      size: 15159699
+    - path: src/edu_mlops/explain.py
+      hash: md5
+      md5: f341d460558204f9dc72c6cf5a8d5e22
+      size: 3727
+    outs:
+    - path: reports/lime_example.html
+      hash: md5
+      md5: 80b300e38d353a27ebf273c10ee89415
+      size: 1269764
+    - path: reports/shap_importance.csv
+      hash: md5
+      md5: 450fd4a0d69911b655c7d05ed7b2876e
+      size: 6114
+    - path: reports/shap_summary.png
+      hash: md5
+      md5: 499af36e6cdd0741b9126e82585943bc
+      size: 119236

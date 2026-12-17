@@ -13,6 +13,7 @@ RUN pip install --no-cache-dir -r requirements-serve.txt
 COPY params.yaml .
 COPY src/ src/
 COPY app/ app/
+COPY .streamlit/ .streamlit/
 COPY reports/ reports/
 
 RUN useradd --create-home appuser && chown -R appuser /app
